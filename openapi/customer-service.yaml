@@ -1,0 +1,169 @@
+openapi: 3.1.0
+info:
+  title: Customer Service API
+  version: 1.0.0
+  description: |
+    API reactiva para crear clientes y consultarlos por identificador.
+    Los perfiles PYME para clientes PERSONAL y VIP para clientes BUSINESS
+    no están permitidos. Actualmente, las excepciones de negocio no tienen
+    un manejador HTTP específico y se devuelven como errores internos (500).
+    Los campos de alta se consideran obligatorios en este contrato, aunque la
+    implementación actual no declara restricciones Bean Validation para ellos.
+servers:
+  - url: /
+    description: Servidor actual
+tags:
+  - name: Customers
+    description: Operaciones sobre clientes
+
+paths:
+  /api/v1/customers:
+    post:
+      tags:
+        - Customers
+      operationId: createCustomer
+      summary: Crear un cliente
+      description: |
+        Crea un cliente cuando no existe otro con el mismo número de documento.
+        No se permite combinar PERSONAL con PYME ni BUSINESS con VIP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCustomerRequest"
+            example:
+              documentNumber: "12345678A"
+              name: "Ada Lovelace"
+              email: "ada@example.com"
+              phone: "+34600123456"
+              customerType: PERSONAL
+              profile: NORMAL
+      responses:
+        "201":
+          description: Cliente creado correctamente
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+              example:
+                id: "665f1a2b3c4d5e6f7890abcd"
+                documentNumber: "12345678A"
+                name: "Ada Lovelace"
+                email: "ada@example.com"
+                phone: "+34600123456"
+                customerType: PERSONAL
+                profile: NORMAL
+        "400":
+          description: Cuerpo JSON inválido o valor de enum no reconocido
+        "500":
+          description: |
+            Error interno. Incluye los casos de cliente duplicado y combinaciones
+            no permitidas, que actualmente se lanzan como excepciones de negocio
+            sin un mapeo HTTP específico.
+
+  /api/v1/customers/{id}:
+    get:
+      tags:
+        - Customers
+      operationId: getCustomerById
+      summary: Obtener un cliente por ID
+      description: Busca primero en caché y después en el repositorio principal.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Identificador del cliente.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Cliente encontrado
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+        "404":
+          description: No existe un cliente con el ID indicado
+        "500":
+          description: Error interno al consultar el cliente
+
+components:
+  schemas:
+    CreateCustomerRequest:
+      type: object
+      required:
+        - documentNumber
+        - name
+        - email
+        - phone
+        - customerType
+        - profile
+      properties:
+        documentNumber:
+          type: string
+          description: Número de documento del cliente.
+          example: "12345678A"
+        name:
+          type: string
+          description: Nombre o razón social.
+          example: Ada Lovelace
+        email:
+          type: string
+          description: Correo electrónico de contacto.
+          example: ada@example.com
+        phone:
+          type: string
+          description: Teléfono de contacto.
+          example: "+34600123456"
+        customerType:
+          $ref: "#/components/schemas/CustomerType"
+        profile:
+          $ref: "#/components/schemas/CustomerProfile"
+
+    Customer:
+      type: object
+      required:
+        - id
+        - documentNumber
+        - name
+        - email
+        - phone
+        - customerType
+        - profile
+      properties:
+        id:
+          type: string
+          description: Identificador asignado al cliente.
+          example: "665f1a2b3c4d5e6f7890abcd"
+        documentNumber:
+          type: string
+          example: "12345678A"
+        name:
+          type: string
+          example: Ada Lovelace
+        email:
+          type: string
+          example: ada@example.com
+        phone:
+          type: string
+          example: "+34600123456"
+        customerType:
+          $ref: "#/components/schemas/CustomerType"
+        profile:
+          $ref: "#/components/schemas/CustomerProfile"
+
+    CustomerType:
+      type: string
+      description: Tipo de cliente.
+      enum:
+        - PERSONAL
+        - BUSINESS
+
+    CustomerProfile:
+      type: string
+      description: Perfil comercial del cliente.
+      enum:
+        - NORMAL
+        - VIP
+        - PYME
